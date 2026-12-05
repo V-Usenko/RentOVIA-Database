@@ -1,8 +1,114 @@
--- Q1. Equipment availability for a given date range
+-- Q1. Equipment available for a given date range
+
+WITH params AS (
+    SELECT
+    1 AS requested_equipment_id,
+    TIMESTAMPTZ '2026-12-04 08:00+02:00' AS as_of,
+    TIMESTAMPTZ '2026-12-10 09:00+02:00' AS wanted_start,
+    TIMESTAMPTZ '2026-12-13 09:00+02:00' AS wanted_end
+)
+SELECT 
+    ea.asset_id, 
+    ea.inventory_code, 
+    et.equipment_id,
+    et.name AS equipment_name,
+    ea.ownership_type
+FROM equipment_assets AS ea
+JOIN equipment_types AS et ON ea.equipment_id = et.equipment_id
+CROSS JOIN params AS p
+WHERE ea.equipment_id = p.requested_equipment_id
+AND ea.is_available = TRUE
+AND p.wanted_start >= p.as_of
+AND p.wanted_end > p.wanted_start
+AND NOT EXISTS (
+    SELECT 1
+    FROM asset_allocations AS aa
+    JOIN reservations AS r ON aa.reservation_id = r.reservation_id
+    WHERE aa.asset_id = ea.asset_id
+    AND aa.status IN ('allocated', 'issued', 'returned')
+    AND r.status IN ('confirmed', 'active')
+    AND r.start_date < p.wanted_end
+    AND r.end_date > p.wanted_start
+)
+AND NOT EXISTS (
+    SELECT 1
+    FROM asset_allocations AS aa
+    JOIN reservations AS r ON aa.reservation_id = r.reservation_id
+    WHERE aa.asset_id = ea.asset_id
+    AND aa.status = 'issued'
+    AND r.end_date <= p.as_of
+)
+AND NOT EXISTS (
+    SELECT 1
+    FROM asset_allocations AS aa
+    WHERE aa.asset_id = ea.asset_id
+    AND aa.status = 'returned'
+)
+AND ( ea.ownership_type = 'owned' OR 
+    EXISTS (
+    SELECT 1
+    FROM partner_rentals AS pr
+    WHERE pr.asset_id = ea.asset_id
+    AND pr.status = 'active'
+    AND pr.returned_at IS NULL
+    AND pr.start_date <= p.wanted_start
+    AND pr.end_date >= p.wanted_end 
+    )
+)
+ORDER BY ea.ownership_type ASC, ea.asset_id ASC;
 
 -- Q2. Current allocated equipment ready to be issued
 
+WITH params AS (
+    SELECT
+    TIMESTAMPTZ '2026-12-04 08:00+02:00' AS shift_start,
+    TIMESTAMPTZ '2026-12-04 20:00+02:00' AS shift_end
+)
+SELECT 
+    r.start_date AS scheduled_pickup_at, 
+    r.reservation_id, 
+    aa.allocation_id, 
+    c.full_name AS customer_name, 
+    et.name AS equipment_name, 
+    ea.asset_id, 
+    ea.inventory_code, 
+    CASE 
+        WHEN ea.is_available = FALSE THEN 'technical_block'
+        WHEN EXISTS (
+            SELECT 1
+            FROM asset_allocations AS st
+            WHERE asset_id = ea.asset_id
+            AND status = 'issued'
+        ) THEN 'still_with_customer'        
+        WHEN EXISTS (
+            SELECT 1
+            FROM asset_allocations AS st
+            WHERE asset_id = ea.asset_id
+            AND status = 'returned'
+        ) THEN 'awaiting_inspection'
+        WHEN ea.ownership_type='partner' AND  NOT EXISTS (
+            SELECT 1
+            FROM partner_rentals AS pr
+            WHERE pr.asset_id = ea.asset_id
+            AND pr.status = 'active'    
+            AND pr.returned_at IS NULL
+            AND pr.start_date <= r.start_date
+            AND pr.end_date >= r.end_date
+        ) THEN 'no_partner_coverage'
+        ELSE 'ready'
+    END AS readiness_status
+FROM asset_allocations AS aa
+JOIN reservations AS r ON aa.reservation_id = r.reservation_id
+JOIN equipment_assets AS ea ON aa.asset_id = ea.asset_id
+JOIN equipment_types AS et ON ea.equipment_id = et.equipment_id
+JOIN customers AS c ON r.customer_id = c.customer_id
+CROSS JOIN params AS p
+WHERE aa.status = 'allocated' AND r.status IN ('confirmed', 'active')
+AND r.start_date >= p.shift_start AND r.start_date < p.shift_end
+ORDER BY r.start_date ASC, r.reservation_id ASC, aa.allocation_id ASC;
+
 -- Q3. Queue of unfinished returns(overdue and awaiting inspection)
+
 WITH params AS (
     SELECT
     TIMESTAMPTZ '2026-12-04 08:00+02:00' AS as_of
@@ -41,6 +147,7 @@ LEFT JOIN equipment_events AS inspection
 WHERE inspection.event_id IS NULL
     AND (ret.event_id IS NOT NULL OR r.end_date < p.as_of)
 ORDER BY aa.allocation_id ASC;
+
 -- Q4. The demand for each equipment type over a specified period
 
 WITH params AS (
