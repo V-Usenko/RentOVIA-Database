@@ -159,7 +159,12 @@ SELECT
     et.equipment_id, 
     et.name,
     SUM(ri.quantity) AS requested_units,
-    COUNT(*) AS reservation_count
+    COUNT(*) AS reservation_count,
+-- EXTRACT(EPOCH FROM ..) is used for calculating the duration
+-- of the rental in seconds, and CEIL is used for rounding higher
+    SUM(ri.quantity * et.daily_rate
+    * CEIL(EXTRACT(EPOCH FROM (r.end_date - r.start_date)) / 86400.0)) 
+    AS estimated_requested_value
 FROM
     reservation_items AS ri
 JOIN  reservations AS r ON ri.reservation_id = r.reservation_id
