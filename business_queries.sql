@@ -1,5 +1,5 @@
 -- Q1. Equipment available for a given date range
-
+-- Show to a coordinator what assets are available for reservation for a given period
 WITH params AS (
     SELECT
     1 AS requested_equipment_id,
@@ -20,7 +20,7 @@ WHERE ea.equipment_id = p.requested_equipment_id
 AND ea.is_available = TRUE
 AND p.wanted_start >= p.as_of
 AND p.wanted_end > p.wanted_start
-AND NOT EXISTS (
+AND NOT EXISTS ( -- Checking for statuses not allowing reservation for now
     SELECT 1
     FROM asset_allocations AS aa
     JOIN reservations AS r ON aa.reservation_id = r.reservation_id
@@ -30,7 +30,7 @@ AND NOT EXISTS (
     AND r.start_date < p.wanted_end
     AND r.end_date > p.wanted_start
 )
-AND NOT EXISTS (
+AND NOT EXISTS ( -- Checking for overdue issued items
     SELECT 1
     FROM asset_allocations AS aa
     JOIN reservations AS r ON aa.reservation_id = r.reservation_id
@@ -38,14 +38,14 @@ AND NOT EXISTS (
     AND aa.status = 'issued'
     AND r.end_date <= p.as_of
 )
-AND NOT EXISTS (
+AND NOT EXISTS ( -- Checking for returned but awaiting inspection
     SELECT 1
     FROM asset_allocations AS aa
     WHERE aa.asset_id = ea.asset_id
     AND aa.status = 'returned'
 )
 AND ( ea.ownership_type = 'owned' OR 
-    EXISTS (
+    EXISTS ( -- Checking subrentals for availability
     SELECT 1
     FROM partner_rentals AS pr
     WHERE pr.asset_id = ea.asset_id
@@ -72,7 +72,7 @@ SELECT
     et.name AS equipment_name, 
     ea.asset_id, 
     ea.inventory_code, 
-    CASE 
+    CASE -- Deciding the 'readiness_status' of an asset ('ready' or any issue)
         WHEN ea.is_available = FALSE THEN 'technical_block'
         WHEN EXISTS (
             SELECT 1
@@ -108,7 +108,8 @@ AND r.start_date >= p.shift_start AND r.start_date < p.shift_end
 ORDER BY r.start_date ASC, r.reservation_id ASC, aa.allocation_id ASC;
 
 -- Q3. Queue of unfinished returns(overdue and awaiting inspection)
-
+-- Shows all currently unavailable equipment that was not returned 
+-- by the customer on time or that awaits inspection
 WITH params AS (
     SELECT
     TIMESTAMPTZ '2026-12-04 08:00+02:00' AS as_of
@@ -119,11 +120,12 @@ SELECT
     c.full_name AS customer_name, 
     r.end_date AS due_at,
     ret.event_at AS returned_at, 
-    CASE 
+    CASE -- If no return event - then overdue, else inspection
         WHEN ret.event_at IS NULL THEN 'overdue'
         ELSE 'awaiting_inspection'
     END AS action_required,
-    GREATEST(
+    GREATEST( -- Calculates delay from end_date to return 
+--(or to current time if ret.event_at is NULL), min 0 seconds, no negative values
         INTERVAL '0 seconds',
         COALESCE(ret.event_at, p.as_of) - r.end_date
     ) AS delay
@@ -144,12 +146,13 @@ LEFT JOIN equipment_events AS inspection
     ON inspection.allocation_id = aa.allocation_id
     AND inspection.event_type = 'inspection'
     AND inspection.event_at <= p.as_of
-WHERE inspection.event_id IS NULL
+WHERE inspection.event_id IS NULL --Shows only not inspected or overdue assets
     AND (ret.event_id IS NOT NULL OR r.end_date < p.as_of)
 ORDER BY aa.allocation_id ASC;
 
 -- Q4. The demand for each equipment type over a specified period
-
+-- Groups the number of reservations and total quantities for the period,
+-- and also the value of rent from each equipment type
 WITH params AS (
     SELECT
     TIMESTAMPTZ '2026-11-01 00:00+02:00' AS period_start,
