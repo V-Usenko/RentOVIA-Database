@@ -1,4 +1,4 @@
-BEGIN ISOLATION LEVEL READ COMMITTED;
+BEGIN;
 
 -- 1. Lock the reservation of this device
 SELECT r.reservation_id,
