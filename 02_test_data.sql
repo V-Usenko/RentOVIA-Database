@@ -204,20 +204,6 @@ INSERT INTO equipment_events
 (13,  6, 2, 'issue',      '2026-12-02 09:10+02', 'good',    NULL),
 (14, 12, 2, 'issue',      '2026-12-04 08:00+02', 'good',    NULL);
 
--- ---------------------------------------------------------------------
--- Синхронізація лічильників після вставки явних ID
--- (щоб наступні INSERT у тестах не отримали дублікат PK)
--- ---------------------------------------------------------------------
-SELECT setval(pg_get_serial_sequence('customers', 'customer_id'),             (SELECT MAX(customer_id) FROM customers));
-SELECT setval(pg_get_serial_sequence('employees', 'employee_id'),             (SELECT MAX(employee_id) FROM employees));
-SELECT setval(pg_get_serial_sequence('equipment_types', 'equipment_id'),      (SELECT MAX(equipment_id) FROM equipment_types));
-SELECT setval(pg_get_serial_sequence('partners', 'partner_id'),               (SELECT MAX(partner_id) FROM partners));
-SELECT setval(pg_get_serial_sequence('equipment_assets', 'asset_id'),         (SELECT MAX(asset_id) FROM equipment_assets));
-SELECT setval(pg_get_serial_sequence('reservations', 'reservation_id'),       (SELECT MAX(reservation_id) FROM reservations));
-SELECT setval(pg_get_serial_sequence('partner_rentals', 'partner_rental_id'), (SELECT MAX(partner_rental_id) FROM partner_rentals));
-SELECT setval(pg_get_serial_sequence('asset_allocations', 'allocation_id'),   (SELECT MAX(allocation_id) FROM asset_allocations));
-SELECT setval(pg_get_serial_sequence('equipment_events', 'event_id'),         (SELECT MAX(event_id) FROM equipment_events));
-
 COMMIT;
 
 -- =====================================================================
