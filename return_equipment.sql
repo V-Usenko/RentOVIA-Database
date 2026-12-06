@@ -1,4 +1,4 @@
-BEGIN ISOLATION LEVEL READ COMMITTED;
+BEGIN;
 
 -- 1. Return and record the event
 WITH returned AS (
