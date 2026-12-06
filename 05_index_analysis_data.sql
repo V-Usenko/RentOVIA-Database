@@ -9,6 +9,10 @@
 
 BEGIN;
 
+-- ============================================================
+-- 0. ОЧИЩЕННЯ ТАБЛИЦЬ
+-- ============================================================
+
 TRUNCATE TABLE
     equipment_events,
     asset_allocations,
@@ -22,356 +26,604 @@ TRUNCATE TABLE
     customers
 RESTART IDENTITY;
 
--- ---------------------------------------------------------------------
--- 1. Customers (15 000)
--- ---------------------------------------------------------------------
-INSERT INTO customers (customer_id, full_name, email, phone, created_at)
+
+-- ============================================================
+-- 1. CUSTOMERS: 15 000
+-- ============================================================
+
+INSERT INTO customers (
+    customer_id, full_name, email, phone, created_at
+)
 SELECT
-    g AS customer_id,
-    CASE
-        WHEN g % 12 = 0 THEN 'ТОВ "БудСервіс ' || g || '"'
-        WHEN g % 12 = 6 THEN 'ПП "ТехноСхід ' || g || '"'
-        ELSE
-            (ARRAY[
-                'Олена', 'Андрій', 'Ірина', 'Тарас', 'Марія', 'Павло',
-                'Сергій', 'Наталія', 'Дмитро', 'Анна', 'Максим', 'Юлія'
-            ])[1 + (g % 12)]
-            || ' ' ||
-            (ARRAY[
-                'Коваль', 'Мельник', 'Шевчук', 'Бондар', 'Ткаченко', 'Кравець',
-                'Олійник', 'Гнатюк', 'Савченко', 'Руденко', 'Мороз', 'Лисенко'
-            ])[1 + ((g * 7) % 12)]
-    END AS full_name,
-    'customer_' || g || '@example.com' AS email,
-    '+38050' || LPAD((1000000 + (g * 7919) % 8999999)::text, 7, '0') AS phone,
-    TIMESTAMPTZ '2025-06-01 09:00+02'
-        + ((g * 37) % 550) * INTERVAL '1 day'
-        + ((g * 13) % 12) * INTERVAL '1 hour' AS created_at
+    g,
+    'Customer ' || g,
+    'customer' || g || '@example.com',
+    '+380' || lpad(g::text, 9, '0'),
+    TIMESTAMPTZ '2025-01-01 09:00+02'
+        + floor(random() * 700)::int * INTERVAL '1 day'
 FROM generate_series(1, 15000) AS g;
 
--- ---------------------------------------------------------------------
--- 2. Employees (120)
--- ---------------------------------------------------------------------
-INSERT INTO employees (employee_id, full_name, email, phone, role, is_active)
+
+-- ============================================================
+-- 2. EMPLOYEES: 120
+-- ============================================================
+
+INSERT INTO employees (
+    employee_id, full_name, email, phone, role, is_active
+)
 SELECT
-    g AS employee_id,
-    (ARRAY[
-        'Марія', 'Павло', 'Сергій', 'Наталія', 'Олег', 'Вікторія',
-        'Артем', 'Катерина', 'Богдан', 'Іван'
-    ])[1 + (g % 10)]
-    || ' ' ||
-    (ARRAY[
-        'Ткаченко', 'Кравець', 'Олійник', 'Гнатюк', 'Поліщук',
-        'Клименко', 'Павленко', 'Кравченко', 'Марченко', 'Коваленко'
-    ])[1 + ((g * 3) % 10)]
-    || ' #' || g AS full_name,
-    'emp_' || g || '@rentovia.example.com' AS email,
-    '+38067' || LPAD((2000000 + g * 137)::text, 7, '0') AS phone,
-    (ARRAY['manager', 'warehouse', 'technician', 'coordinator'])[1 + (g % 4)] AS role,
-    CASE WHEN g % 9 = 0 THEN FALSE ELSE TRUE END AS is_active
+    g,
+    'Employee ' || g,
+    'employee' || g || '@rentovia.example.com',
+    '+380' || lpad((g + 200000)::text, 9, '0'),
+    (ARRAY['manager', 'warehouse', 'technician'])
+        [1 + (g % 3)],
+    g % 10 <> 0
 FROM generate_series(1, 120) AS g;
 
--- ---------------------------------------------------------------------
--- 3. Equipment Types (40)
--- ---------------------------------------------------------------------
-INSERT INTO equipment_types (equipment_id, name, category, description, daily_rate)
+
+-- ============================================================
+-- 3. EQUIPMENT TYPES: 40
+-- ============================================================
+
+INSERT INTO equipment_types (
+    equipment_id, name, category, description, daily_rate
+)
 SELECT
-    g AS equipment_id,
+    g,
+    'Equipment type ' || g,
     (ARRAY[
-        'Віброплита', 'Перфоратор', 'Генератор', 'Бетонозмішувач',
-        'Відбійний молоток', 'Штроборіз', 'Лазерний нівелір', 'Компресор',
-        'Зварювальний апарат', 'Мотопомпа', 'Теплова гармата', 'Риштування будівельне'
-    ])[1 + ((g - 1) % 12)] || ' Модель-' || g AS name,
-    (ARRAY[
-        'Ущільнення', 'Електроінструмент', 'Енергозабезпечення', 'Бетонні роботи',
-        'Демонтаж', 'Вимірювання', 'Пневматика', 'Опалення та висота'
-    ])[1 + ((g - 1) % 8)] AS category,
-    CASE
-        WHEN g % 5 = 0 THEN NULL
-        ELSE 'Професійне обладнання для оренди, серія #' || g
-    END AS description,
-    (250 + ((g * 85) % 1950) + ((g % 4) * 50))::numeric(10,2) AS daily_rate
+        'Construction',
+        'Power tools',
+        'Energy',
+        'Transport',
+        'Other'
+    ])[1 + ((g - 1) % 5)],
+    'Description for equipment type ' || g,
+    round((100 + random() * 1900)::numeric, 2)
 FROM generate_series(1, 40) AS g;
 
--- ---------------------------------------------------------------------
--- 4. Partners (150)
--- ---------------------------------------------------------------------
-INSERT INTO partners (partner_id, name, email, phone, address, is_active)
+
+-- ============================================================
+-- 4. PARTNERS: 150
+-- ============================================================
+
+INSERT INTO partners (
+    partner_id, name, email, phone, address, is_active
+)
 SELECT
-    g AS partner_id,
-    'ПартнерПрокат #' || g AS name,
-    'partner_' || g || '@partners.example.com' AS email,
-    '+38063' || LPAD((3000000 + g * 211)::text, 7, '0') AS phone,
+    g,
+    'Partner ' || g,
+    'partner' || g || '@example.com',
+    '+380' || lpad((g + 300000)::text, 9, '0'),
     CASE
-        WHEN g % 6 = 0 THEN NULL
-        ELSE 'м. Київ, вул. Промислова, ' || (1 + (g % 180))
-    END AS address,
-    CASE WHEN g % 8 = 0 THEN FALSE ELSE TRUE END AS is_active
+        WHEN g % 5 = 0 THEN NULL
+        ELSE 'Address ' || g || ', Kyiv'
+    END,
+    g % 10 <> 0
 FROM generate_series(1, 150) AS g;
 
--- ---------------------------------------------------------------------
--- 5. Equipment Assets (4 000)
--- ---------------------------------------------------------------------
-INSERT INTO equipment_assets
-    (asset_id, equipment_id, serial_number, inventory_code, is_available, ownership_type)
+
+-- ============================================================
+-- 5. EQUIPMENT ASSETS: 4 000
+-- 100 assets for each equipment type.
+-- 5% are unavailable.
+-- 20% belong to partners.
+-- ============================================================
+
+INSERT INTO equipment_assets (
+    asset_id,
+    equipment_id,
+    serial_number,
+    inventory_code,
+    is_available,
+    ownership_type
+)
 SELECT
-    g AS asset_id,
+    g,
+    ((g - 1) % 40) + 1,
+    'SN-' || lpad(g::text, 6, '0'),
+    'INV-' || lpad(g::text, 6, '0'),
+    g % 20 <> 0,
     CASE
-        WHEN g <= 250 THEN 1
-        ELSE 1 + ((g * 13 + (g / 100)) % 40)
-    END AS equipment_id,
-    'SN-' || LPAD(g::text, 6, '0') AS serial_number,
-    'INV-' || LPAD(g::text, 6, '0') AS inventory_code,
-    CASE WHEN g % 15 = 0 THEN FALSE ELSE TRUE END AS is_available,
-    CASE WHEN g % 6 = 0 THEN 'partner' ELSE 'owned' END AS ownership_type
+        WHEN g % 5 = 0 THEN 'partner'
+        ELSE 'owned'
+    END
 FROM generate_series(1, 4000) AS g;
 
--- ---------------------------------------------------------------------
--- 6. Partner Rentals (3 500)
--- ---------------------------------------------------------------------
-WITH pr_base AS (
-    SELECT
-        g AS partner_rental_id,
-        1 + ((g * 7) % 150) AS partner_id,
-        CASE
-            WHEN g <= 2800 THEN ((1 + ((g * 6) % 3996)) / 6) * 6 + 6
-            ELSE 1 + ((g * 19) % 4000)
-        END AS asset_id,
-        CASE
-            WHEN g % 4 = 0 THEN TIMESTAMPTZ '2026-11-25 08:00+02' + ((g % 10)) * INTERVAL '1 day'
-            WHEN g % 4 = 1 THEN TIMESTAMPTZ '2026-12-01 08:00+02' + ((g % 15)) * INTERVAL '1 day'
-            WHEN g % 4 = 2 THEN TIMESTAMPTZ '2026-08-01 08:00+02' + ((g % 90)) * INTERVAL '1 day'
-            ELSE TIMESTAMPTZ '2026-12-14 08:00+02' + ((g % 25)) * INTERVAL '1 day'
-        END AS start_date,
-        (3 + (g % 21)) * INTERVAL '1 day' + INTERVAL '9 hours' AS duration,
-        CASE
-            WHEN g % 10 = 0 THEN 'cancelled'
-            WHEN g % 4 = 2 THEN 'returned'
-            ELSE 'active'
-        END AS status
-    FROM generate_series(1, 3500) AS g
-)
-INSERT INTO partner_rentals
-    (partner_rental_id, partner_id, asset_id, start_date, end_date, status, returned_at)
-SELECT
+
+-- ============================================================
+-- 6. PARTNER RENTALS: 3 500
+-- Only available partner-owned assets.
+-- All contracts are historical and returned.
+-- No overlap between contracts for the same asset.
+-- ============================================================
+
+INSERT INTO partner_rentals (
     partner_rental_id,
     partner_id,
     asset_id,
     start_date,
-    start_date + duration AS end_date,
+    end_date,
     status,
-    CASE
-        WHEN status = 'returned' THEN start_date + (duration * 0.8)
-        ELSE NULL
-    END AS returned_at
-FROM pr_base;
-
--- ---------------------------------------------------------------------
--- 7. Reservations (40 000)
--- ---------------------------------------------------------------------
-INSERT INTO reservations
-    (reservation_id, customer_id, employee_id, start_date, end_date,
-     created_at, status, cancelled_by)
+    returned_at
+)
 SELECT
-    g AS reservation_id,
-    1 + ((g * 29) % 15000) AS customer_id,
+    g,
+    1 + floor(random() * 150)::int,
+
+    ((k / 3) * 20 + ((k % 3) + 1) * 5),
+
+    TIMESTAMPTZ '2025-01-01 09:00+02'
+        + cycle_no * INTERVAL '10 days'
+        + (k % 3) * INTERVAL '1 day',
+
+    TIMESTAMPTZ '2025-01-01 09:00+02'
+        + cycle_no * INTERVAL '10 days'
+        + (k % 3) * INTERVAL '1 day'
+        + INTERVAL '5 days',
+
+    'returned',
+
+    TIMESTAMPTZ '2025-01-01 09:00+02'
+        + cycle_no * INTERVAL '10 days'
+        + (k % 3) * INTERVAL '1 day'
+        + INTERVAL '4 days'
+
+FROM (
+    SELECT
+        g,
+        ((g - 1) % 600)::int AS k,
+        ((g - 1) / 600)::int AS cycle_no
+    FROM generate_series(1, 3500) AS g
+) AS rentals;
+
+-- Перші 600 договорів робимо активними.
+-- Вони покривають період генерації бронювань.
+
+UPDATE partner_rentals
+SET
+    partner_id = 1,
+    status = 'active',
+    returned_at = NULL,
+    start_date = TIMESTAMPTZ '2026-09-01 09:00+02',
+    end_date = TIMESTAMPTZ '2027-02-01 09:00+02'
+WHERE partner_rental_id BETWEEN 1 AND 600;
+
+-- ============================================================
+-- 7. RESERVATIONS: 38 000
+--
+-- Each available asset receives 10 reservations.
+-- Reservations for the same asset do not overlap.
+-- Duration: 1-4 days.
+-- Gap between starts: 7 days.
+-- ============================================================
+
+CREATE TEMP TABLE reservation_work
+ON COMMIT DROP AS
+
+WITH asset_list AS (
+    SELECT
+        asset_id,
+        equipment_id,
+        row_number() OVER (ORDER BY asset_id)::int AS asset_rank
+    FROM equipment_assets
+    WHERE is_available = TRUE
+),
+
+raw_data AS (
+    SELECT
+        ((a.asset_rank - 1) * 10 + b.booking_no)::int
+            AS reservation_id,
+
+        a.asset_id,
+        a.equipment_id,
+
+        (floor(random() * 15000)::int + 1)
+            AS customer_id,
+
+        TIMESTAMPTZ '2026-10-01 09:00+02'
+            + (
+                (b.booking_no - 1) * 7
+                + (a.asset_rank % 20)
+              ) * INTERVAL '1 day'
+            AS start_date,
+
+        (1 + floor(random() * 4)::int)
+            AS duration_days,
+
+        random() AS status_random,
+        random() AS request_random,
+
+        (1 + floor(random() * 30)::int)
+            AS created_days_ago
+
+    FROM asset_list a
+    CROSS JOIN generate_series(1, 10) AS b(booking_no)
+),
+
+dated_data AS (
+    SELECT
+        *,
+        start_date + duration_days * INTERVAL '1 day'
+            AS end_date
+    FROM raw_data
+),
+
+status_data AS (
+    SELECT
+        *,
+        CASE
+            WHEN status_random < 0.05
+                THEN 'cancelled'
+
+            WHEN start_date >
+                TIMESTAMPTZ '2026-12-04 08:00+02'
+                    + INTERVAL '10 days'
+                AND request_random < 0.25
+                THEN 'requested'
+
+            WHEN start_date >
+                TIMESTAMPTZ '2026-12-04 08:00+02'
+                THEN 'confirmed'
+
+            WHEN end_date >
+                TIMESTAMPTZ '2026-12-04 08:00+02'
+                THEN 'active'
+
+            ELSE 'completed'
+        END AS reservation_status
+    FROM dated_data
+)
+
+SELECT
+    reservation_id,
+    customer_id,
+    asset_id,
+    equipment_id,
+    start_date,
+    end_date,
+
+    start_date - created_days_ago * INTERVAL '1 day'
+        AS created_at,
+
+    reservation_status AS status,
+
     CASE
-        WHEN g % 14 = 0 THEN NULL
-        ELSE 1 + ((g * 11) % 120)
+        WHEN reservation_status = 'requested'
+            THEN NULL
+        ELSE 1 + floor(random() * 120)::int
     END AS employee_id,
+
     CASE
-        WHEN g % 65 = 0 THEN
-            TIMESTAMPTZ '2026-12-04 08:00+02' + ((g * 7) % 720) * INTERVAL '1 minute'
-        WHEN g % 16 = 0 THEN
-            TIMESTAMPTZ '2026-12-08 09:00+02' + ((g * 19) % 120) * INTERVAL '1 hour'
-        WHEN g % 3 = 0 THEN
-            TIMESTAMPTZ '2026-11-15 09:00+02' + ((g * 23) % 450) * INTERVAL '1 hour'
-        ELSE
-            TIMESTAMPTZ '2026-07-01 09:00+02' + ((g * 41) % 3800) * INTERVAL '1 hour'
-    END AS start_date,
-    CASE
-        WHEN g % 65 = 0 THEN
-            TIMESTAMPTZ '2026-12-04 08:00+02' + ((g * 7) % 720) * INTERVAL '1 minute'
-            + (1 + (g % 5)) * INTERVAL '1 day'
-        WHEN g % 16 = 0 THEN
-            TIMESTAMPTZ '2026-12-08 09:00+02' + ((g * 19) % 120) * INTERVAL '1 hour'
-            + (24 + (g % 96)) * INTERVAL '1 hour'
-        WHEN g % 3 = 0 THEN
-            TIMESTAMPTZ '2026-11-15 09:00+02' + ((g * 23) % 450) * INTERVAL '1 hour'
-            + (12 + (g % 72)) * INTERVAL '1 hour'
-        ELSE
-            TIMESTAMPTZ '2026-07-01 09:00+02' + ((g * 41) % 3800) * INTERVAL '1 hour'
-            + (24 + (g % 120)) * INTERVAL '1 hour'
-    END AS end_date,
-    CASE
-        WHEN g % 3 = 0 THEN
-            TIMESTAMPTZ '2026-11-01 00:00+02' + ((g * 31) % 43200) * INTERVAL '1 minute'
-        ELSE
-            TIMESTAMPTZ '2026-06-20 08:00+02' + ((g * 53) % 240000) * INTERVAL '1 minute'
-    END AS created_at,
-    CASE
-        WHEN g % 14 = 0 THEN 'requested'
-        WHEN g % 9 = 0 THEN 'cancelled'
-        WHEN g % 65 = 0 THEN CASE WHEN g % 2 = 0 THEN 'confirmed' ELSE 'active' END
-        WHEN g % 5 = 0 THEN 'active'
-        WHEN g % 2 = 0 THEN 'completed'
-        ELSE 'confirmed'
-    END AS status,
-    CASE
-        WHEN g % 9 = 0 AND g % 14 <> 0 THEN 1 + ((g * 5) % 120)
+        WHEN reservation_status = 'cancelled'
+            THEN 1 + floor(random() * 120)::int
         ELSE NULL
     END AS cancelled_by
-FROM generate_series(1, 40000) AS g;
 
--- ---------------------------------------------------------------------
--- 8. Reservation Items (~72 000 рядків)
--- ---------------------------------------------------------------------
-INSERT INTO reservation_items (reservation_id, equipment_id, quantity)
-SELECT
-    r.reservation_id,
-    eq.equipment_id,
-    1 + ((r.reservation_id + eq.equipment_id) % 4) AS quantity
-FROM reservations AS r
-CROSS JOIN LATERAL (
-    SELECT DISTINCT (1 + ((r.reservation_id * 11 + k * 7) % 40)) AS equipment_id
-    FROM generate_series(1, CASE WHEN r.reservation_id % 4 = 0 THEN 3 ELSE 2 END) AS k
-) AS eq;
+FROM status_data;
 
--- ---------------------------------------------------------------------
--- 9. Asset Allocations (~54 000 рядків)
--- ---------------------------------------------------------------------
-INSERT INTO asset_allocations
-    (allocation_id, reservation_id, asset_id, employee_id, allocated_at, status)
-SELECT
-    row_number() OVER (ORDER BY r.reservation_id, ri.equipment_id, s) AS allocation_id,
-    r.reservation_id,
-    ea.asset_id,
-    COALESCE(r.employee_id, 1 + (r.reservation_id % 120)) AS employee_id,
-    r.created_at + INTERVAL '30 minutes' AS allocated_at,
-    CASE
-        WHEN r.status = 'cancelled' THEN 'released'
-        WHEN r.status = 'completed' THEN 'inspected'
-        WHEN r.status = 'confirmed' THEN 'allocated'
-        WHEN r.status = 'active' AND r.reservation_id % 7 = 0 THEN 'returned'
-        WHEN r.status = 'active' AND r.reservation_id % 11 = 0 THEN 'inspected'
-        ELSE 'issued'
-    END AS status
-FROM reservations AS r
-JOIN reservation_items AS ri
-    ON ri.reservation_id = r.reservation_id
-CROSS JOIN generate_series(1, CASE WHEN ri.quantity > 2 THEN 2 ELSE 1 END) AS s
-JOIN LATERAL (
-    SELECT asset_id
-    FROM equipment_assets
-    WHERE equipment_id = ri.equipment_id
-    ORDER BY ((r.reservation_id * 17 + s * 31) % 4000), asset_id
-    LIMIT 1
-) AS ea ON TRUE
-WHERE r.status <> 'requested';
 
--- ---------------------------------------------------------------------
--- 10. Equipment Events (~95 000 рядків)
--- ---------------------------------------------------------------------
-WITH alloc_base AS (
-    SELECT
-        aa.allocation_id,
-        aa.reservation_id,
-        aa.employee_id,
-        aa.status AS alloc_status,
-        r.start_date,
-        r.end_date
-    FROM asset_allocations AS aa
-    JOIN reservations AS r ON r.reservation_id = aa.reservation_id
-    WHERE aa.status IN ('issued', 'returned', 'inspected')
-),
-events_expanded AS (
-    SELECT
-        ab.allocation_id,
-        ab.employee_id,
-        'issue'::text AS event_type,
-        ab.start_date + INTERVAL '10 minutes' AS event_at,
-        'good'::text AS condition_status,
-        NULL::text AS notes,
-        1 AS ord
-    FROM alloc_base AS ab
+-- ============================================================
+-- 8. INSERT RESERVATIONS
+-- ============================================================
 
-    UNION ALL
-
-    SELECT
-        ab.allocation_id,
-        ab.employee_id,
-        'return'::text AS event_type,
-        CASE
-            WHEN ab.allocation_id % 13 = 0 THEN ab.end_date + INTERVAL '16 hours'
-            ELSE GREATEST(ab.start_date + INTERVAL '1 hour', ab.end_date - INTERVAL '1 hour')
-        END AS event_at,
-        CASE
-            WHEN ab.allocation_id % 19 = 0 THEN 'damaged'
-            WHEN ab.allocation_id % 5 = 0 THEN NULL
-            ELSE 'good'
-        END AS condition_status,
-        CASE
-            WHEN ab.allocation_id % 19 = 0 THEN 'Помічено знос / пошкодження при поверненні'
-            WHEN ab.allocation_id % 13 = 0 THEN 'Повернено із запізненням'
-            ELSE NULL
-        END AS notes,
-        2 AS ord
-    FROM alloc_base AS ab
-    WHERE ab.alloc_status IN ('returned', 'inspected')
-
-    UNION ALL
-
-    SELECT
-        ab.allocation_id,
-        1 + ((ab.allocation_id * 3) % 120) AS employee_id,
-        'inspection'::text AS event_type,
-        GREATEST(ab.start_date + INTERVAL '2 hours', ab.end_date - INTERVAL '30 minutes') AS event_at,
-        CASE
-            WHEN ab.allocation_id % 19 = 0 THEN 'damaged'
-            ELSE 'good'
-        END AS condition_status,
-        CASE
-            WHEN ab.allocation_id % 19 = 0 THEN 'Потребує сервісного огляду або ремонту'
-            ELSE NULL
-        END AS notes,
-        3 AS ord
-    FROM alloc_base AS ab
-    WHERE ab.alloc_status = 'inspected'
+INSERT INTO reservations (
+    reservation_id,
+    customer_id,
+    employee_id,
+    start_date,
+    end_date,
+    created_at,
+    status,
+    cancelled_by
 )
-INSERT INTO equipment_events
-    (event_id, allocation_id, employee_id, event_type, event_at, condition_status, notes)
 SELECT
-    row_number() OVER (ORDER BY allocation_id, ord) AS event_id,
+    reservation_id,
+    customer_id,
+    employee_id,
+    start_date,
+    end_date,
+    created_at,
+    status,
+    cancelled_by
+FROM reservation_work;
+
+
+-- ============================================================
+-- 9. RESERVATION ITEMS
+-- One equipment item per reservation.
+-- ============================================================
+
+INSERT INTO reservation_items (
+    reservation_id,
+    equipment_id,
+    quantity
+)
+SELECT
+    reservation_id,
+    equipment_id,
+    1
+FROM reservation_work;
+
+
+-- ============================================================
+-- 10. ASSET ALLOCATIONS
+--
+-- requested: no allocation
+-- confirmed: allocated
+-- active: issued
+-- completed: inspected
+-- cancelled: released
+-- ============================================================
+
+CREATE TEMP TABLE allocation_work
+ON COMMIT DROP AS
+
+SELECT
+    row_number() OVER (
+        ORDER BY reservation_id
+    )::int AS allocation_id,
+
+    reservation_id,
+    asset_id,
+
+    COALESCE(employee_id, 1)::int AS employee_id,
+
+    start_date,
+    end_date,
+
+    status AS reservation_status,
+
+    CASE status
+        WHEN 'completed' THEN 'inspected'
+        WHEN 'active' THEN 'issued'
+        WHEN 'confirmed' THEN 'allocated'
+        WHEN 'cancelled' THEN 'released'
+    END AS allocation_status
+
+FROM reservation_work
+WHERE status <> 'requested';
+
+
+INSERT INTO asset_allocations (
+    allocation_id,
+    reservation_id,
+    asset_id,
+    employee_id,
+    allocated_at,
+    status
+)
+SELECT
+    allocation_id,
+    reservation_id,
+    asset_id,
+    employee_id,
+    start_date - INTERVAL '1 day',
+    allocation_status
+FROM allocation_work;
+
+
+-- ============================================================
+-- 11. EQUIPMENT EVENTS
+--
+-- completed: issue -> return -> inspection
+-- active: issue
+-- confirmed: no events yet
+-- cancelled: no events
+-- ============================================================
+
+CREATE TEMP TABLE event_work
+ON COMMIT DROP AS
+
+WITH event_rows AS (
+
+    -- ISSUE
+
+    SELECT
+        allocation_id,
+        1 AS event_order,
+        employee_id,
+        'issue'::text AS event_type,
+        start_date + INTERVAL '10 minutes' AS event_at,
+        'good'::text AS condition_status,
+        NULL::text AS notes
+
+    FROM allocation_work
+    WHERE reservation_status IN ('completed', 'active')
+
+
+    UNION ALL
+
+
+    -- RETURN
+
+    SELECT
+        allocation_id,
+        2 AS event_order,
+        employee_id,
+        'return'::text,
+        end_date - INTERVAL '30 minutes',
+
+        CASE
+            WHEN allocation_id % 37 = 0 THEN 'damaged'
+            ELSE 'good'
+        END,
+
+        CASE
+            WHEN allocation_id % 37 = 0
+                THEN 'Damage detected during return'
+            ELSE NULL
+        END
+
+    FROM allocation_work
+    WHERE reservation_status = 'completed'
+
+
+    UNION ALL
+
+
+    -- INSPECTION
+
+    SELECT
+        allocation_id,
+        3 AS event_order,
+        employee_id,
+        'inspection'::text,
+        end_date - INTERVAL '10 minutes',
+
+        CASE
+            WHEN allocation_id % 37 = 0 THEN 'damaged'
+            ELSE 'good'
+        END,
+
+        CASE
+            WHEN allocation_id % 37 = 0
+                THEN 'Equipment requires repair'
+            ELSE 'Equipment inspected successfully'
+        END
+
+    FROM allocation_work
+    WHERE reservation_status = 'completed'
+)
+
+SELECT
+    row_number() OVER (
+        ORDER BY allocation_id, event_order
+    )::int AS event_id,
+
     allocation_id,
     employee_id,
     event_type,
     event_at,
     condition_status,
     notes
-FROM events_expanded;
 
--- ---------------------------------------------------------------------
--- Синхронізація sequences
--- ---------------------------------------------------------------------
-SELECT setval(pg_get_serial_sequence('customers', 'customer_id'),             COALESCE((SELECT MAX(customer_id) FROM customers), 1));
-SELECT setval(pg_get_serial_sequence('employees', 'employee_id'),             COALESCE((SELECT MAX(employee_id) FROM employees), 1));
-SELECT setval(pg_get_serial_sequence('equipment_types', 'equipment_id'),      COALESCE((SELECT MAX(equipment_id) FROM equipment_types), 1));
-SELECT setval(pg_get_serial_sequence('partners', 'partner_id'),               COALESCE((SELECT MAX(partner_id) FROM partners), 1));
-SELECT setval(pg_get_serial_sequence('equipment_assets', 'asset_id'),         COALESCE((SELECT MAX(asset_id) FROM equipment_assets), 1));
-SELECT setval(pg_get_serial_sequence('reservations', 'reservation_id'),       COALESCE((SELECT MAX(reservation_id) FROM reservations), 1));
-SELECT setval(pg_get_serial_sequence('partner_rentals', 'partner_rental_id'), COALESCE((SELECT MAX(partner_rental_id) FROM partner_rentals), 1));
-SELECT setval(pg_get_serial_sequence('asset_allocations', 'allocation_id'),   COALESCE((SELECT MAX(allocation_id) FROM asset_allocations), 1));
-SELECT setval(pg_get_serial_sequence('equipment_events', 'event_id'),         COALESCE((SELECT MAX(event_id) FROM equipment_events), 1));
+FROM event_rows;
 
-COMMIT;
+
+INSERT INTO equipment_events (
+    event_id,
+    allocation_id,
+    employee_id,
+    event_type,
+    event_at,
+    condition_status,
+    notes
+)
+SELECT
+    event_id,
+    allocation_id,
+    employee_id,
+    event_type,
+    event_at,
+    condition_status,
+    notes
+FROM event_work;
+
+
+-- ============================================================
+-- 12. ANALYZE
+-- Update statistics for query planning.
+-- ============================================================
 
 ANALYZE customers;
 ANALYZE employees;
 ANALYZE equipment_types;
-ANALYZE partners;
 ANALYZE equipment_assets;
-ANALYZE partner_rentals;
 ANALYZE reservations;
 ANALYZE reservation_items;
 ANALYZE asset_allocations;
 ANALYZE equipment_events;
+ANALYZE partners;
+ANALYZE partner_rentals;
+
+
+-- ============================================================
+-- 13. VALIDATION
+-- ============================================================
+
+-- Number of rows in each table
+
+SELECT 'customers' AS table_name, COUNT(*) AS row_count
+FROM customers
+
+UNION ALL
+
+SELECT 'employees', COUNT(*) FROM employees
+
+UNION ALL
+
+SELECT 'equipment_types', COUNT(*) FROM equipment_types
+
+UNION ALL
+
+SELECT 'equipment_assets', COUNT(*) FROM equipment_assets
+
+UNION ALL
+
+SELECT 'partners', COUNT(*) FROM partners
+
+UNION ALL
+
+SELECT 'partner_rentals', COUNT(*) FROM partner_rentals
+
+UNION ALL
+
+SELECT 'reservations', COUNT(*) FROM reservations
+
+UNION ALL
+
+SELECT 'reservation_items', COUNT(*) FROM reservation_items
+
+UNION ALL
+
+SELECT 'asset_allocations', COUNT(*) FROM asset_allocations
+
+UNION ALL
+
+SELECT 'equipment_events', COUNT(*) FROM equipment_events;
+
+
+-- Check 1: overlapping allocations for the same asset.
+-- Released allocations are excluded.
+
+SELECT COUNT(*) AS overlapping_allocations
+FROM asset_allocations a1
+JOIN reservations r1
+    ON r1.reservation_id = a1.reservation_id
+JOIN asset_allocations a2
+    ON a2.asset_id = a1.asset_id
+   AND a2.allocation_id > a1.allocation_id
+JOIN reservations r2
+    ON r2.reservation_id = a2.reservation_id
+WHERE a1.status <> 'released'
+  AND a2.status <> 'released'
+  AND r1.start_date < r2.end_date
+  AND r1.end_date > r2.start_date;
+
+
+-- Check 2: allocations of unavailable equipment.
+
+SELECT COUNT(*) AS unavailable_asset_allocations
+FROM asset_allocations aa
+JOIN equipment_assets ea
+    ON ea.asset_id = aa.asset_id
+WHERE ea.is_available = FALSE;
+
+
+-- Check 3: overlap with partner rentals.
+
+SELECT COUNT(*) AS partner_rental_conflicts
+FROM asset_allocations aa
+JOIN reservations r
+    ON r.reservation_id = aa.reservation_id
+JOIN partner_rentals pr
+    ON pr.asset_id = aa.asset_id
+WHERE aa.status <> 'released'
+  AND pr.status <> 'cancelled'
+  AND pr.start_date < r.end_date
+  AND COALESCE(pr.returned_at, pr.end_date) > r.start_date;
+
+
+COMMIT;
