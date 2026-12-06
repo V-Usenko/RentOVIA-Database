@@ -56,8 +56,10 @@ SELECT
     EXISTS (
         SELECT 1
         FROM partner_rentals AS pr
+		JOIN partners AS p ON p.partner_id = pr.partner_id
         WHERE pr.asset_id = ea.asset_id
           AND pr.status = 'active'
+		  AND p.is_active = TRUE
           AND pr.returned_at IS NULL
           AND pr.start_date <= r.start_date
           AND pr.end_date >= r.end_date
@@ -73,7 +75,7 @@ SELECT
           AND r_ob.start_date < r.end_date
           AND r_ob.end_date > r.start_date
     ) AS no_overlap_in_booking,
--- перевіряємо щоб пристрій точно був на складі а не затриманий попереднім клієнтом
+-- перевіряє щоб у пристроя не було простроченої видачі
     NOT EXISTS (
         SELECT 1
         FROM asset_allocations AS aa
@@ -92,12 +94,15 @@ SELECT
 -- загальна перевірка яка об'єднує всі попередні
     (
         ea.is_available = TRUE
+		AND ea.ownership_type = 'partner'
 		-- є партнерська оренда на потрібний час
         AND EXISTS (
             SELECT 1
             FROM partner_rentals AS pr
+			JOIN partners AS p ON p.partner_id = pr.partner_id
             WHERE pr.asset_id = ea.asset_id
               AND pr.status = 'active'
+			  AND p.is_active = TRUE
               AND pr.returned_at IS NULL
               AND pr.start_date <= r.start_date
               AND pr.end_date >= r.end_date
@@ -122,7 +127,7 @@ SELECT
               AND aa.status = 'issued'
               AND r_od.end_date <= TIMESTAMPTZ '2026-12-04 08:00+02'
         )
-		-- пристрій пройшов інспеакцію
+		-- пристрій пройшов інспекцію
         AND NOT EXISTS (
             SELECT 1
             FROM asset_allocations AS aa
@@ -160,12 +165,32 @@ WHERE partner_rental_id = 4;
 -- 4. Повернення (приклад з COMMIT)
 BEGIN;
 
-UPDATE partner_rentals
+UPDATE partner_rentals as pr
 SET status = 'returned',
     returned_at = TIMESTAMPTZ '2026-12-24 12:00+02'
 WHERE partner_rental_id = 4
   AND status = 'active'
+  -- забороняємо надати статус returned якщо пристрій зарезервований або виданий клієнту
+  AND NOT EXISTS (
+      SELECT 1
+      FROM asset_allocations AS aa
+      JOIN reservations AS r ON r.reservation_id = aa.reservation_id
+      WHERE aa.asset_id = pr.asset_id
+        AND aa.status IN ('allocated', 'issued')
+        AND r.status IN ('confirmed', 'active')
+  )
 RETURNING partner_rental_id, asset_id, status, returned_at;
+
+-- міняємо статус пристою на недоступний
+UPDATE equipment_assets AS ea
+SET is_available = FALSE
+WHERE ea.asset_id = 9
+  AND EXISTS (
+      SELECT 1
+      FROM partner_rentals AS pr
+      WHERE pr.partner_rental_id = 4
+        AND pr.asset_id = ea.asset_id
+        AND pr.status = 'returned');
 
 COMMIT;
 
