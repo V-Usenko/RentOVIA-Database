@@ -184,46 +184,6 @@ ORDER BY
     requested_units DESC, et.equipment_id ASC;
 
 
--- subrental.sql_1 Перевірка перед створенням суборенди
-EXPLAIN (ANALYZE, BUFFERS)
-SELECT p.partner_id, p.name, pr.partner_rental_id, pr.start_date, pr.end_date, pr.status
-FROM partners AS p
-LEFT JOIN partner_rentals AS pr
-    ON pr.partner_id = p.partner_id
-   AND pr.asset_id = 1
-   AND pr.status = 'active'
-   AND pr.start_date < TIMESTAMPTZ '2026-12-25 18:00+02'
-   AND pr.end_date > TIMESTAMPTZ '2026-12-20 09:00+02'
-WHERE p.partner_id = 1
-  AND p.is_active = TRUE;
-
-
--- subrental.sql_2 Перевірка перед призначенням партнерського обладнання клієнту
-EXPLAIN (ANALYZE, BUFFERS)
-SELECT ea.asset_id, ea.inventory_code, ea.ownership_type, ea.is_available,
-       r.reservation_id, r.start_date AS res_start, r.end_date AS res_end,
-       EXISTS (
-           SELECT 1
-           FROM partner_rentals AS pr
-           WHERE pr.asset_id = ea.asset_id
-             AND pr.status = 'active'
-             AND pr.start_date <= r.start_date
-             AND pr.end_date >= r.end_date
-       ) AS covered_by_partner_rental, -- поверне true якщо є потрібна суборенда
-       NOT EXISTS (
-           SELECT 1
-           FROM asset_allocations AS aa
-           JOIN reservations AS r2 ON r2.reservation_id = aa.reservation_id
-           WHERE aa.asset_id = ea.asset_id
-             AND aa.status NOT IN ('released', 'cancelled')
-             AND r2.status != 'cancelled'
-             AND r2.start_date < r.end_date
-             AND r2.end_date > r.start_date
-       ) AS no_booking_overlap -- поверне true якщо конфліктів немає
-FROM equipment_assets AS ea
-JOIN reservations AS r ON r.reservation_id = 10
-WHERE ea.asset_id = 9;
-
 
 
 
