@@ -1,4 +1,4 @@
-BEGIN ISOLATION LEVEL READ COMMITTED;
+BEGIN;
 
 -- 1. Lock the reservation
 SELECT reservation_id,
