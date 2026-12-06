@@ -176,7 +176,7 @@ WHERE partner_rental_id = 4
       FROM asset_allocations AS aa
       JOIN reservations AS r ON r.reservation_id = aa.reservation_id
       WHERE aa.asset_id = pr.asset_id
-        AND aa.status IN ('allocated', 'issued')
+        AND aa.status IN ('allocated', 'issued', 'returned')
         AND r.status IN ('confirmed', 'active')
   )
 RETURNING partner_rental_id, asset_id, status, returned_at;
